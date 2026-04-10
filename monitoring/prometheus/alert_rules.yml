@@ -1,0 +1,93 @@
+groups:
+  - name: velib_pipeline_alerts
+    interval: 30s
+    rules:
+
+      # ── Alerte 1 : pipeline silencieuse ──────────────────────────────────────
+      # Aucun message produit depuis 5 minutes → la collecte est en panne.
+      - alert: NoDataProduced
+        expr: rate(velib_messages_produced_total[5m]) == 0
+        for: 5m
+        labels:
+          severity: critical
+          component: producer
+        annotations:
+          summary: "Pipeline Vélib' silencieuse"
+          description: >
+            Aucun message n'a été publié dans Kafka depuis au moins 5 minutes.
+            Vérifier que le producer est en cours d'exécution et que l'API Vélib'
+            est accessible.
+
+      # ── Alerte 2 : taux d'erreurs API élevé ──────────────────────────────────
+      # Plus d'1 erreur toutes les 2 minutes sur les 5 dernières minutes.
+      - alert: HighApiErrorRate
+        expr: rate(velib_api_errors_total[5m]) > 0.008
+        for: 3m
+        labels:
+          severity: warning
+          component: producer
+        annotations:
+          summary: "Taux d'erreurs API Vélib' élevé"
+          description: >
+            Le producer rencontre des erreurs répétées lors de l'appel à l'API Vélib'.
+            Taux actuel : {{ $value | humanize }} erreurs/seconde.
+
+      # ── Alerte 3 : aucune donnée consommée ───────────────────────────────────
+      # Le consumer ne traite plus de messages (pipeline bloquée côté ingestion).
+      - alert: NoDataConsumed
+        expr: rate(velib_messages_consumed_total[5m]) == 0
+        for: 5m
+        labels:
+          severity: critical
+          component: consumer
+        annotations:
+          summary: "Consumer Vélib' inactif"
+          description: >
+            Aucun message n'a été consommé depuis Kafka depuis 5 minutes.
+            Vérifier la connexion Kafka et le consumer.
+
+      # ── Alerte 4 : erreurs base de données ───────────────────────────────────
+      - alert: DatabaseErrors
+        expr: rate(velib_db_errors_total[5m]) > 0
+        for: 2m
+        labels:
+          severity: warning
+          component: consumer
+        annotations:
+          summary: "Erreurs d'insertion PostgreSQL"
+          description: >
+            Le consumer rencontre des erreurs lors de l'écriture en base.
+            Taux : {{ $value | humanize }} erreurs/seconde.
+            Vérifier la connexion PostgreSQL et l'espace disque.
+
+      # ── Alerte 5 : écart producer / consumer ─────────────────────────────────
+      # Le consumer est significativement plus lent que le producer (lag).
+      - alert: ConsumerLag
+        expr: >
+          rate(velib_messages_produced_total[5m])
+          - rate(velib_messages_consumed_total[5m]) > 50
+        for: 5m
+        labels:
+          severity: warning
+          component: consumer
+        annotations:
+          summary: "Lag consumer détecté"
+          description: >
+            Le consumer ingère moins de messages que le producer ne publie.
+            Écart actuel : {{ $value | humanize }} messages/seconde.
+
+      # ── Alerte 6 : temps de réponse API dégradé (BONUS) ──────────────────────
+      - alert: SlowApiResponse
+        expr: >
+          histogram_quantile(0.95,
+            rate(velib_api_request_duration_seconds_bucket[5m])
+          ) > 3
+        for: 5m
+        labels:
+          severity: warning
+          component: producer
+        annotations:
+          summary: "API Vélib' lente (p95 > 3s)"
+          description: >
+            Le 95e percentile du temps de réponse de l'API Vélib' dépasse 3 secondes.
+            Valeur actuelle : {{ $value | humanizeDuration }}.

@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+*.egg-info/
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Secrets / variables d'environnement
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.pem
+*.cert
+
+# Docker – volumes et données locales
+*.log
+docker-data/
+postgres-data/
+kafka-data/
+
+# Airflow – fichiers générés localement
+airflow/logs/
+airflow/plugins/
+airflow.db
+airflow.cfg
+standalone_admin_password.txt
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Claude Code
+.claude/
